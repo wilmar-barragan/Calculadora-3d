@@ -1,0 +1,982 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Calculadora 3D · Palermo, Bogotá (Estrato 4)</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Fuente Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            surface: {
+              bg: '#0a0a0a',
+              card: '#141414',
+              input: '#0d0d0d',
+              border: '#262626',
+              borderHover: '#3f3f46',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background-color: #0a0a0a;
+      color: #f4f4f5;
+      font-family: 'Inter', system-ui, sans-serif;
+    }
+    /* Eliminar flechas nativas de inputs numéricos para estética limpia */
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+    /* Transiciones suaves */
+    .card-panel {
+      background-color: #141414;
+      border: 1px solid #262626;
+      border-radius: 14px;
+    }
+    .dark-input {
+      background-color: #0d0d0d;
+      border: 1px solid #262626;
+      color: #f4f4f5;
+      border-radius: 8px;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .dark-input:focus {
+      outline: none;
+      border-color: #ef4444;
+      box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.18);
+    }
+    .dark-input:disabled {
+      background-color: #111111;
+      color: #71717a;
+      cursor: not-allowed;
+      border-color: #1f1f22;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-red-500/30 selection:text-red-200 pb-14">
+
+  <!-- Toast de notificación (reemplaza alert/confirm) -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Modal Nuevo Perfil -->
+  <div id="modal-new-profile" class="fixed inset-0 z-40 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="card-panel w-full max-w-md p-6 shadow-2xl border-neutral-800">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-semibold text-white">Nuevo perfil de impresión</h3>
+        <button type="button" onclick="closeNewProfileModal()" class="text-neutral-400 hover:text-white p-1 rounded-lg">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <p class="text-xs text-neutral-400 mb-4">Se creará tomando como base los gastos fijos y multiplicador actuales.</p>
+      <label class="block text-xs font-medium text-neutral-300 mb-1.5">Nombre del perfil</label>
+      <input id="new-profile-name" type="text" placeholder="Ej: Creality SPARKX i7 · PETG Técnico" class="dark-input w-full px-3.5 py-2.5 text-sm mb-5" />
+      <div class="flex justify-end gap-2.5">
+        <button type="button" onclick="closeNewProfileModal()" class="px-4 py-2 text-xs font-medium text-neutral-300 hover:text-white bg-neutral-900 border border-neutral-800 rounded-lg">Cancelar</button>
+        <button type="button" onclick="confirmNewProfile()" class="px-4 py-2 text-xs font-semibold text-white bg-red-600 hover:bg-red-500 rounded-lg transition">Crear perfil</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Guardar Producto -->
+  <div id="modal-save-product" class="fixed inset-0 z-40 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="card-panel w-full max-w-md p-6 shadow-2xl border-neutral-800">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-semibold text-white">Guardar cotización como producto</h3>
+        <button type="button" onclick="closeSaveProductModal()" class="text-neutral-400 hover:text-white p-1 rounded-lg">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <p class="text-xs text-neutral-400 mb-4">Guarda los tiempos, gramos, costo operativo y precios calculados en tu catálogo local.</p>
+      <label class="block text-xs font-medium text-neutral-300 mb-1.5">Nombre del producto o referencia</label>
+      <input id="product-name-input" type="text" placeholder="Ej: Maceta Bicolor Geométrica 18cm" class="dark-input w-full px-3.5 py-2.5 text-sm mb-5" />
+      <div class="flex justify-end gap-2.5">
+        <button type="button" onclick="closeSaveProductModal()" class="px-4 py-2 text-xs font-medium text-neutral-300 hover:text-white bg-neutral-900 border border-neutral-800 rounded-lg">Cancelar</button>
+        <button type="button" onclick="confirmSaveProduct()" class="px-4 py-2 text-xs font-semibold text-white bg-red-600 hover:bg-red-500 rounded-lg transition">Guardar producto</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Contenedor Principal -->
+  <div class="max-w-[1260px] mx-auto px-4 sm:px-6 lg:px-8 pt-7 sm:pt-9">
+
+    <!-- 1. ENCABEZADO -->
+    <header class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-7">
+      <div>
+        <h1 class="text-2xl sm:text-[28px] font-bold tracking-tight text-white">Calculadora 3D</h1>
+        <p class="text-sm text-neutral-400 mt-1">Calcula el costo real de tus impresiones y el precio sugerido de venta.</p>
+      </div>
+      <!-- Etiqueta discreta informativa de tarifa Bogotá -->
+      <div class="inline-flex items-center gap-2 self-start md:self-auto px-3.5 py-2 rounded-full bg-[#141414] border border-[#262626] text-xs text-neutral-300">
+        <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+        <span>Tarifa Enel Bogotá · Palermo · Estrato 4: <strong class="text-white font-semibold">COP$ 1.016,94/kWh</strong></span>
+      </div>
+    </header>
+
+    <!-- 2. DISEÑO DE DOS COLUMNAS EN ESCRITORIO (60% izquierda / 40% derecha) -->
+    <main class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- COLUMNA IZQUIERDA (7 de 12 cols ~ 58.3% -> 60% visual) -->
+      <div class="lg:col-span-7 flex flex-col gap-6">
+
+        <!-- TARJETA 1: PERFIL -->
+        <section class="card-panel p-5 sm:p-6">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-base font-semibold text-white">Perfil</h2>
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="openNewProfileModal()" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-neutral-200 hover:text-white bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 rounded-lg transition">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+                Nuevo
+              </button>
+              <button type="button" id="btn-delete-profile" onclick="deleteActiveProfile()" title="Eliminar perfil activo" class="p-2 text-red-500 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 mb-4">
+            <!-- Selector 1: Perfil guardado -->
+            <div class="relative">
+              <select id="select-profile" onchange="onProfileChange()" class="dark-input w-full px-3.5 py-2.5 text-sm appearance-none pr-9 cursor-pointer">
+              </select>
+              <svg class="w-4 h-4 text-neutral-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+            </div>
+
+            <!-- Selector 2: Moneda -->
+            <div class="relative">
+              <select id="select-currency" onchange="calculateAll()" class="dark-input w-full px-3.5 py-2.5 text-sm appearance-none pr-9 cursor-pointer">
+                <option value="COP" selected>Pesos colombianos (COP)</option>
+              </select>
+              <svg class="w-4 h-4 text-neutral-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+            </div>
+          </div>
+
+          <!-- Botón ancho completo rojo vibrante: Actualizar perfil -->
+          <button type="button" id="btn-update-profile" onclick="updateCurrentProfile()" class="w-full py-2.5 px-4 bg-[#ef4444] hover:bg-[#dc2626] active:scale-[0.995] text-white font-semibold text-sm rounded-lg flex items-center justify-center gap-2 shadow-lg shadow-red-600/15 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/>
+            </svg>
+            <span id="btn-update-profile-text">Actualizar perfil</span>
+          </button>
+        </section>
+
+        <!-- TARJETA 2: GASTOS FIJOS -->
+        <section class="card-panel p-5 sm:p-6">
+          <h2 class="text-base font-semibold text-white mb-4">Gastos fijos</h2>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-4">
+            <!-- Precio del filamento -->
+            <div>
+              <label for="input-filament-price" class="block text-xs font-medium text-neutral-300 mb-1.5">Precio del filamento (COP$/kg)</label>
+              <input id="input-filament-price" type="number" step="100" min="0" value="85000" oninput="calculateAll()" class="dark-input w-full px-3.5 py-2.5 text-sm font-medium" />
+            </div>
+
+            <!-- Precio del kWh + botones rápidos Bogotá -->
+            <div>
+              <label for="input-kwh-price" class="block text-xs font-medium text-neutral-300 mb-1.5">Precio del kWh (COP$)</label>
+              <input id="input-kwh-price" type="number" step="0.01" min="0" value="1016.94" oninput="calculateAll()" class="dark-input w-full px-3.5 py-2.5 text-sm font-medium" />
+              <div class="flex flex-wrap gap-1.5 mt-2">
+                <button type="button" onclick="setKwhRate(1016.94)" class="px-2 py-0.5 text-[11px] rounded bg-neutral-900 hover:bg-neutral-800 text-amber-300/90 border border-neutral-800 transition">
+                  Estrato 4 Palermo ($1.016,94)
+                </button>
+                <button type="button" onclick="setKwhRate(864.40)" class="px-2 py-0.5 text-[11px] rounded bg-neutral-900 hover:bg-neutral-800 text-neutral-400 hover:text-neutral-200 border border-neutral-800 transition">
+                  Estrato 3 ($864,40)
+                </button>
+                <button type="button" onclick="setKwhRate(1220.33)" class="px-2 py-0.5 text-[11px] rounded bg-neutral-900 hover:bg-neutral-800 text-neutral-400 hover:text-neutral-200 border border-neutral-800 transition">
+                  Comercial/E5-6 ($1.220,33)
+                </button>
+              </div>
+            </div>
+
+            <!-- Modelo de impresora -->
+            <div>
+              <label for="select-printer" class="block text-xs font-medium text-neutral-300 mb-1">Modelo de impresora</label>
+              <p class="text-[11px] text-neutral-500 italic mb-1.5 leading-snug">
+                Elige tu modelo y autocompletamos el consumo (W). Si no está en la lista, deja "Otro / Personalizado".
+              </p>
+              <div class="relative">
+                <select id="select-printer" onchange="onPrinterModelChange()" class="dark-input w-full px-3.5 py-2.5 text-sm appearance-none pr-9 cursor-pointer">
+                  <option value="Creality SPARKX i7 (170 W)" data-watts="170">Creality SPARKX i7 (170 W)</option>
+                  <option value="Creality SPARKX i7 Combo + CFS (175 W)" data-watts="175">Creality SPARKX i7 Combo + CFS (175 W)</option>
+                  <option value="Bambu Lab A1 (95 W)" data-watts="95">Bambu Lab A1 (95 W)</option>
+                  <option value="Creality K1C (180 W)" data-watts="180">Creality K1C (180 W)</option>
+                  <option value="Creality Ender-3 V3 KE (150 W)" data-watts="150">Creality Ender-3 V3 KE (150 W)</option>
+                  <option value="Otro / Personalizado" data-watts="custom">Otro / Personalizado</option>
+                </select>
+                <svg class="w-4 h-4 text-neutral-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+              </div>
+            </div>
+
+            <!-- Consumo de la impresora (W) -->
+            <div>
+              <label for="input-watts" class="block text-xs font-medium text-neutral-300 mb-1">Consumo de la impresora (W)</label>
+              <p class="text-[11px] text-neutral-500 italic mb-1.5 leading-snug">
+                Auto-completado por el modelo de impresora. Elige "Otro / Personalizado" para editar.
+              </p>
+              <input id="input-watts" type="number" step="1" min="1" value="170" disabled oninput="calculateAll()" class="dark-input w-full px-3.5 py-2.5 text-sm font-medium" />
+            </div>
+
+            <!-- Vida útil de la máquina -->
+            <div>
+              <label for="input-lifespan" class="block text-xs font-medium text-neutral-300 mb-1.5">Vida útil de la máquina (horas)</label>
+              <input id="input-lifespan" type="number" step="10" min="1" value="3000" oninput="calculateAll()" class="dark-input w-full px-3.5 py-2.5 text-sm font-medium" />
+            </div>
+
+            <!-- Costo de repuestos -->
+            <div>
+              <label for="input-parts-cost" class="block text-xs font-medium text-neutral-300 mb-1.5">Costo de repuestos (COP$)</label>
+              <input id="input-parts-cost" type="number" step="1000" min="0" value="750000" oninput="calculateAll()" class="dark-input w-full px-3.5 py-2.5 text-sm font-medium" />
+            </div>
+
+            <!-- Margen de error (%) -->
+            <div>
+              <label for="input-error-margin" class="block text-xs font-medium text-neutral-300 mb-1.5">Margen de error (%)</label>
+              <input id="input-error-margin" type="number" step="0.5" min="0" max="100" value="10" oninput="calculateAll()" class="dark-input w-full px-3.5 py-2.5 text-sm font-medium" />
+            </div>
+          </div>
+        </section>
+
+        <!-- TARJETA 3: PIEZA -->
+        <section class="card-panel p-5 sm:p-6">
+          <h2 class="text-base font-semibold text-white mb-4">Pieza</h2>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-4">
+            <!-- Horas de impresión -->
+            <div>
+              <label for="input-hours" class="block text-xs font-medium text-neutral-300 mb-1.5">Horas de impresión</label>
+              <input id="input-hours" type="number" step="1" min="0" value="10" oninput="calculateAll()" class="dark-input w-full px-3.5 py-2.5 text-sm font-medium" />
+            </div>
+
+            <!-- Minutos adicionales -->
+            <div>
+              <label for="input-minutes" class="block text-xs font-medium text-neutral-300 mb-1.5">Minutos adicionales</label>
+              <input id="input-minutes" type="number" step="1" min="0" max="59" value="46" oninput="calculateAll()" class="dark-input w-full px-3.5 py-2.5 text-sm font-medium" />
+            </div>
+
+            <!-- Gramos de filamento -->
+            <div>
+              <label for="input-grams" class="block text-xs font-medium text-neutral-300 mb-1.5">Gramos de filamento</label>
+              <input id="input-grams" type="number" step="0.01" min="0" value="295.96" oninput="calculateAll()" class="dark-input w-full px-3.5 py-2.5 text-sm font-medium" />
+            </div>
+
+            <!-- Insumos extra -->
+            <div>
+              <label for="input-supplies" class="block text-xs font-medium text-neutral-300 mb-1.5">Insumos extra (COP$)</label>
+              <input id="input-supplies" type="number" step="100" min="0" value="1500" placeholder="0" oninput="calculateAll()" class="dark-input w-full px-3.5 py-2.5 text-sm font-medium" />
+            </div>
+          </div>
+        </section>
+
+      </div>
+
+      <!-- COLUMNA DERECHA (5 de 12 cols ~ 41.7% -> 40% visual) -->
+      <div class="lg:col-span-5 flex flex-col gap-6">
+
+        <!-- TARJETA 1: MARGEN DE GANANCIA -->
+        <section class="card-panel p-5 sm:p-6">
+          <h2 class="text-base font-semibold text-white mb-4">Margen de ganancia</h2>
+
+          <label class="block text-xs font-medium text-neutral-300 mb-2">Multiplicador</label>
+
+          <!-- Barra de botones tipo píldora -->
+          <div id="multiplier-pills" class="grid grid-cols-6 gap-1.5 mb-4">
+            <button type="button" data-mult="2" onclick="selectMultiplier(2)" class="mult-pill py-2 text-xs font-semibold rounded-lg border border-neutral-800 bg-neutral-900 text-neutral-300 hover:text-white transition">×2</button>
+            <button type="button" data-mult="2.5" onclick="selectMultiplier(2.5)" class="mult-pill py-2 text-xs font-semibold rounded-lg border border-neutral-800 bg-neutral-900 text-neutral-300 hover:text-white transition">×2.5</button>
+            <button type="button" data-mult="3" onclick="selectMultiplier(3)" class="mult-pill py-2 text-xs font-semibold rounded-lg border border-neutral-800 bg-neutral-900 text-neutral-300 hover:text-white transition">×3</button>
+            <button type="button" data-mult="3.5" onclick="selectMultiplier(3.5)" class="mult-pill py-2 text-xs font-semibold rounded-lg border border-neutral-800 bg-neutral-900 text-neutral-300 hover:text-white transition">×3.5</button>
+            <button type="button" data-mult="4" onclick="selectMultiplier(4)" class="mult-pill py-2 text-xs font-semibold rounded-lg border border-neutral-800 bg-neutral-900 text-neutral-300 hover:text-white transition">×4</button>
+            <button type="button" data-mult="5" onclick="selectMultiplier(5)" class="mult-pill py-2 text-xs font-semibold rounded-lg border border-neutral-800 bg-neutral-900 text-neutral-300 hover:text-white transition">×5</button>
+          </div>
+
+          <!-- Campo Personalizado -->
+          <label for="input-multiplier" class="block text-xs font-medium text-neutral-300 mb-1">Personalizado</label>
+          <p class="text-[11px] text-neutral-500 italic mb-1.5">Si necesitas otro valor, ingrésalo acá (ej: 2.8).</p>
+          <input id="input-multiplier" type="number" step="0.1" min="1" value="2" oninput="onCustomMultiplierInput()" class="dark-input w-full px-3.5 py-2.5 text-sm font-medium mb-4" />
+
+          <!-- Acordeón desplegable ^ Referencias (abierto por defecto) -->
+          <div>
+            <button type="button" onclick="toggleReferences()" class="inline-flex items-center gap-1.5 text-xs font-medium text-red-400 hover:text-red-300 transition">
+              <svg id="ref-chevron" class="w-3.5 h-3.5 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7"/></svg>
+              <span>Referencias</span>
+            </button>
+
+            <ul id="ref-list" class="mt-2.5 space-y-1.5 text-xs text-neutral-400 pl-1">
+              <li>• <strong class="text-neutral-300">×2.0</strong> → Venta directa / Alto volumen (50% margen)</li>
+              <li>• <strong class="text-neutral-300">×2.5</strong> → Volumen medio / Catálogo</li>
+              <li>• <strong class="text-neutral-300">×3.0</strong> → Mayorista / B2B</li>
+              <li>• <strong class="text-neutral-300">×3.5</strong> → Intermedio / Personalizado</li>
+              <li>• <strong class="text-neutral-300">×4.0</strong> → Minorista / Detal</li>
+              <li>• <strong class="text-neutral-300">×5.0</strong> → Llaveros / piezas chicas</li>
+            </ul>
+          </div>
+        </section>
+
+        <!-- TARJETA 2: RESULTADOS (con borde sutil rojizo #451a1a) -->
+        <section class="bg-[#141414] border border-[#451a1a] rounded-[14px] p-5 sm:p-6 shadow-xl">
+          <div class="flex items-center gap-2 mb-5">
+            <svg class="w-5 h-5 text-red-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <rect x="4" y="2" width="16" height="20" rx="2"/>
+              <line x1="8" y1="6" x2="16" y2="6"/>
+              <line x1="8" y1="10" x2="8.01" y2="10"/>
+              <line x1="12" y1="10" x2="12.01" y2="10"/>
+              <line x1="16" y1="10" x2="16.01" y2="10"/>
+              <line x1="8" y1="14" x2="8.01" y2="14"/>
+              <line x1="12" y1="14" x2="12.01" y2="14"/>
+              <line x1="16" y1="14" x2="16.01" y2="14"/>
+              <line x1="8" y1="18" x2="8.01" y2="18"/>
+              <line x1="12" y1="18" x2="12.01" y2="18"/>
+              <line x1="16" y1="18" x2="16.01" y2="18"/>
+            </svg>
+            <h2 class="text-base font-semibold text-white">Resultados</h2>
+          </div>
+
+          <!-- Desglose de costos -->
+          <div class="space-y-2.5 text-sm">
+            <div class="flex items-center justify-between text-neutral-400">
+              <span>Precio material</span>
+              <span id="res-material" class="font-medium text-neutral-200 tabular-nums">COP$ 0,00</span>
+            </div>
+            <div class="flex items-center justify-between text-neutral-400">
+              <span>Precio luz</span>
+              <span id="res-electricity" class="font-medium text-neutral-200 tabular-nums">COP$ 0,00</span>
+            </div>
+            <div class="flex items-center justify-between text-neutral-400">
+              <span>Desgaste máquina</span>
+              <span id="res-wear" class="font-medium text-neutral-200 tabular-nums">COP$ 0,00</span>
+            </div>
+            <div class="flex items-center justify-between text-neutral-400">
+              <span>Margen de error</span>
+              <span id="res-error" class="font-medium text-neutral-200 tabular-nums">COP$ 0,00</span>
+            </div>
+
+            <div class="border-t border-neutral-800/90 my-3 pt-3 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="font-semibold text-neutral-200">Costo total (sin insumos)</span>
+                <span id="res-subtotal" class="font-bold text-white tabular-nums">COP$ 0,00</span>
+              </div>
+              <div class="flex items-center justify-between text-neutral-400">
+                <span>Insumos (+30%)</span>
+                <span id="res-supplies" class="font-medium text-neutral-200 tabular-nums">COP$ 0,00</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Caja destacada roja oscura: TOTAL A COBRAR -->
+          <div class="mt-5 p-4 rounded-xl bg-[#270d0d] border border-[#7f1d1d]">
+            <div class="text-[11px] font-bold tracking-wider uppercase text-red-400 mb-1">TOTAL A COBRAR</div>
+            <div id="res-total" class="text-2xl sm:text-[28px] font-extrabold text-white tracking-tight tabular-nums">COP$ 0,00</div>
+          </div>
+
+          <!-- Caja destacada ámbar/dorada oscura: PRECIO MERCADOLIBRE -->
+          <div class="mt-3 p-4 rounded-xl bg-[#241b09] border border-[#78350f]">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+              <span class="text-[11px] font-bold tracking-wider uppercase text-amber-400">PRECIO MERCADOLIBRE</span>
+              <!-- Selector compacto de modo ML -->
+              <select id="select-ml-mode" onchange="calculateAll()" class="bg-[#181206] border border-[#78350f]/80 text-amber-200 text-[11px] font-medium rounded-md px-2 py-1 focus:outline-none focus:border-amber-400 cursor-pointer">
+                <option value="standard">Estándar (+20%)</option>
+                <option value="colombia">ML Colombia (16% + envío ≥$60k)</option>
+              </select>
+            </div>
+            <div id="res-mercadolibre" class="text-2xl sm:text-[26px] font-extrabold text-[#facc15] tracking-tight tabular-nums">COP$ 0,00</div>
+            <p id="res-ml-note" class="text-[11px] text-amber-200/70 mt-1"></p>
+          </div>
+
+          <!-- Botón inferior ancho completo: Guardar como producto -->
+          <button type="button" onclick="openSaveProductModal()" class="mt-4 w-full py-2.5 px-4 bg-[#171717] hover:bg-[#202020] text-neutral-200 hover:text-white font-medium text-sm rounded-lg border border-neutral-800 flex items-center justify-center gap-2 transition">
+            <svg class="w-4 h-4 text-neutral-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z"/>
+              <polyline points="3.27 6.96 12 12.01 20.73 6.96"/>
+              <line x1="12" y1="22.08" x2="12" y2="12"/>
+            </svg>
+            <span>Guardar como producto</span>
+          </button>
+        </section>
+
+      </div>
+    </main>
+
+    <!-- SECCIÓN COLAPSABLE DE PRODUCTOS GUARDADOS EN LOCALSTORAGE -->
+    <section class="mt-8 card-panel p-5 sm:p-6">
+      <div class="flex items-center justify-between cursor-pointer select-none" onclick="toggleSavedProducts()">
+        <div class="flex items-center gap-2.5">
+          <svg class="w-4 h-4 text-red-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
+          </svg>
+          <h3 class="text-sm sm:text-base font-semibold text-white">Productos guardados</h3>
+          <span id="saved-products-count" class="px-2 py-0.5 text-xs font-semibold rounded-full bg-neutral-800 text-neutral-300">0</span>
+        </div>
+        <button type="button" class="text-xs text-neutral-400 hover:text-white flex items-center gap-1">
+          <span id="saved-products-toggle-label">Mostrar</span>
+          <svg id="saved-products-chevron" class="w-4 h-4 transition-transform duration-200 rotate-180" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7"/></svg>
+        </button>
+      </div>
+
+      <div id="saved-products-body" class="hidden mt-4 pt-4 border-t border-neutral-800">
+        <div id="saved-products-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+          <!-- Renderizado dinámico -->
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <script>
+    // =========================================================================
+    // CONFIGURACIÓN INICIAL Y PERFILES PRECONFIGURADOS (BOGOTÁ · ESTRATO 4)
+    // =========================================================================
+    const STORAGE_PROFILES_KEY = 'calc3d_bogota_profiles_v1';
+    const STORAGE_ACTIVE_PROFILE_KEY = 'calc3d_bogota_active_profile_v1';
+    const STORAGE_PRODUCTS_KEY = 'calc3d_bogota_products_v1';
+
+    const DEFAULT_PROFILES = [
+      {
+        id: 'sparkx-i7-palermo',
+        name: 'Creality SPARKX i7 · Palermo (Estrato 4)',
+        filamentPrice: 85000,
+        kwhPrice: 1016.94,
+        printerModel: 'Creality SPARKX i7 (170 W)',
+        watts: 170,
+        lifespan: 3000,
+        partsCost: 750000,
+        errorMargin: 10,
+        multiplier: 2
+      },
+      {
+        id: 'sparkx-i7-silk-palermo',
+        name: 'Creality SPARKX i7 · PLA Silk (Estrato 4)',
+        filamentPrice: 140000,
+        kwhPrice: 1016.94,
+        printerModel: 'Creality SPARKX i7 (170 W)',
+        watts: 170,
+        lifespan: 3000,
+        partsCost: 750000,
+        errorMargin: 10,
+        multiplier: 2.5
+      },
+      {
+        id: 'bambu-a1-ref',
+        name: 'Bambu Lab A1 · Referencia',
+        filamentPrice: 70000,
+        kwhPrice: 900,
+        printerModel: 'Bambu Lab A1 (95 W)',
+        watts: 95,
+        lifespan: 4320,
+        partsCost: 600000,
+        errorMargin: 5,
+        multiplier: 4
+      }
+    ];
+
+    let profiles = [];
+    let activeProfileId = '';
+    let savedProducts = [];
+    let refsOpen = true;
+    let savedProductsOpen = false;
+
+    // Formateador de moneda colombiana: COP$ 16.100,00
+    function formatCOP(value) {
+      const safeVal = Number.isFinite(value) ? value : 0;
+      const formatted = new Intl.NumberFormat('es-CO', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      }).format(safeVal);
+      return `COP$ ${formatted}`;
+    }
+
+    // Notificación flotante no bloqueante
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const borderColor = type === 'error' ? 'border-red-500/60 bg-red-950/90 text-red-100' : 'border-emerald-500/50 bg-neutral-900/95 text-neutral-100';
+      toast.className = `pointer-events-auto px-4 py-2.5 rounded-xl border ${borderColor} shadow-xl text-xs font-medium flex items-center gap-2 transition-all duration-300`;
+      toast.innerHTML = `
+        <span class="w-2 h-2 rounded-full ${type === 'error' ? 'bg-red-400' : 'bg-emerald-400'}"></span>
+        <span>${message}</span>
+      `;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(6px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 2600);
+    }
+
+    // =========================================================================
+    // GESTIÓN DE PERFILES EN LOCALSTORAGE
+    // =========================================================================
+    function loadState() {
+      try {
+        const storedProfiles = localStorage.getItem(STORAGE_PROFILES_KEY);
+        profiles = storedProfiles ? JSON.parse(storedProfiles) : JSON.parse(JSON.stringify(DEFAULT_PROFILES));
+        if (!Array.isArray(profiles) || profiles.length === 0) {
+          profiles = JSON.parse(JSON.stringify(DEFAULT_PROFILES));
+        }
+
+        const storedActiveId = localStorage.getItem(STORAGE_ACTIVE_PROFILE_KEY);
+        activeProfileId = profiles.some(p => p.id === storedActiveId) ? storedActiveId : profiles[0].id;
+
+        const storedProducts = localStorage.getItem(STORAGE_PRODUCTS_KEY);
+        savedProducts = storedProducts ? JSON.parse(storedProducts) : [];
+      } catch (err) {
+        profiles = JSON.parse(JSON.stringify(DEFAULT_PROFILES));
+        activeProfileId = profiles[0].id;
+        savedProducts = [];
+      }
+    }
+
+    function saveProfilesToStorage() {
+      try {
+        localStorage.setItem(STORAGE_PROFILES_KEY, JSON.stringify(profiles));
+        localStorage.setItem(STORAGE_ACTIVE_PROFILE_KEY, activeProfileId);
+      } catch (err) {
+        console.error('Error guardando perfiles:', err);
+      }
+    }
+
+    function renderProfileSelector() {
+      const select = document.getElementById('select-profile');
+      select.innerHTML = '';
+      profiles.forEach(profile => {
+        const opt = document.createElement('option');
+        opt.value = profile.id;
+        opt.textContent = profile.name;
+        if (profile.id === activeProfileId) opt.selected = true;
+        select.appendChild(opt);
+      });
+    }
+
+    function applyProfileToForm(profile) {
+      if (!profile) return;
+      document.getElementById('input-filament-price').value = profile.filamentPrice;
+      document.getElementById('input-kwh-price').value = profile.kwhPrice;
+
+      const printerSelect = document.getElementById('select-printer');
+      const optionExists = Array.from(printerSelect.options).some(o => o.value === profile.printerModel);
+      printerSelect.value = optionExists ? profile.printerModel : 'Otro / Personalizado';
+
+      const wattsInput = document.getElementById('input-watts');
+      wattsInput.value = profile.watts;
+      wattsInput.disabled = printerSelect.value !== 'Otro / Personalizado';
+
+      document.getElementById('input-lifespan').value = profile.lifespan;
+      document.getElementById('input-parts-cost').value = profile.partsCost;
+      document.getElementById('input-error-margin').value = profile.errorMargin;
+
+      selectMultiplier(profile.multiplier, false);
+      calculateAll();
+    }
+
+    function onProfileChange() {
+      const selectedId = document.getElementById('select-profile').value;
+      activeProfileId = selectedId;
+      saveProfilesToStorage();
+      const profile = profiles.find(p => p.id === activeProfileId);
+      applyProfileToForm(profile);
+    }
+
+    function updateCurrentProfile() {
+      const idx = profiles.findIndex(p => p.id === activeProfileId);
+      if (idx === -1) return;
+
+      profiles[idx] = {
+        ...profiles[idx],
+        filamentPrice: parseFloat(document.getElementById('input-filament-price').value) || 0,
+        kwhPrice: parseFloat(document.getElementById('input-kwh-price').value) || 0,
+        printerModel: document.getElementById('select-printer').value,
+        watts: parseFloat(document.getElementById('input-watts').value) || 0,
+        lifespan: parseFloat(document.getElementById('input-lifespan').value) || 1,
+        partsCost: parseFloat(document.getElementById('input-parts-cost').value) || 0,
+        errorMargin: parseFloat(document.getElementById('input-error-margin').value) || 0,
+        multiplier: parseFloat(document.getElementById('input-multiplier').value) || 2
+      };
+
+      saveProfilesToStorage();
+
+      // Confirmación visual en el botón y toast
+      const btnText = document.getElementById('btn-update-profile-text');
+      btnText.textContent = '¡Perfil actualizado!';
+      showToast(`Perfil "${profiles[idx].name}" guardado correctamente.`);
+      setTimeout(() => {
+        btnText.textContent = 'Actualizar perfil';
+      }, 1500);
+    }
+
+    function openNewProfileModal() {
+      document.getElementById('new-profile-name').value = '';
+      const modal = document.getElementById('modal-new-profile');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      setTimeout(() => document.getElementById('new-profile-name').focus(), 50);
+    }
+
+    function closeNewProfileModal() {
+      const modal = document.getElementById('modal-new-profile');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function confirmNewProfile() {
+      const rawName = document.getElementById('new-profile-name').value.trim();
+      if (!rawName) {
+        showToast('Escribe un nombre para el nuevo perfil.', 'error');
+        return;
+      }
+
+      const newId = 'profile-' + Date.now();
+      const newProfile = {
+        id: newId,
+        name: rawName,
+        filamentPrice: parseFloat(document.getElementById('input-filament-price').value) || 85000,
+        kwhPrice: parseFloat(document.getElementById('input-kwh-price').value) || 1016.94,
+        printerModel: document.getElementById('select-printer').value,
+        watts: parseFloat(document.getElementById('input-watts').value) || 170,
+        lifespan: parseFloat(document.getElementById('input-lifespan').value) || 3000,
+        partsCost: parseFloat(document.getElementById('input-parts-cost').value) || 750000,
+        errorMargin: parseFloat(document.getElementById('input-error-margin').value) || 10,
+        multiplier: parseFloat(document.getElementById('input-multiplier').value) || 2
+      };
+
+      profiles.push(newProfile);
+      activeProfileId = newId;
+      saveProfilesToStorage();
+      renderProfileSelector();
+      closeNewProfileModal();
+      showToast(`Perfil "${rawName}" creado.`);
+    }
+
+    function deleteActiveProfile() {
+      if (profiles.length <= 1) {
+        showToast('Debe existir al menos un perfil guardado.', 'error');
+        return;
+      }
+      const deleted = profiles.find(p => p.id === activeProfileId);
+      profiles = profiles.filter(p => p.id !== activeProfileId);
+      activeProfileId = profiles[0].id;
+      saveProfilesToStorage();
+      renderProfileSelector();
+      applyProfileToForm(profiles[0]);
+      showToast(`Perfil "${deleted.name}" eliminado.`);
+    }
+
+    // =========================================================================
+    // CONTROLES DE GASTOS FIJOS Y MULTIPLICADOR
+    // =========================================================================
+    function setKwhRate(rate) {
+      document.getElementById('input-kwh-price').value = rate;
+      calculateAll();
+    }
+
+    function onPrinterModelChange() {
+      const select = document.getElementById('select-printer');
+      const selectedOption = select.options[select.selectedIndex];
+      const wattsAttr = selectedOption.getAttribute('data-watts');
+      const wattsInput = document.getElementById('input-watts');
+
+      if (wattsAttr === 'custom') {
+        wattsInput.disabled = false;
+        wattsInput.focus();
+      } else {
+        wattsInput.disabled = true;
+        wattsInput.value = wattsAttr;
+      }
+      calculateAll();
+    }
+
+    function updateMultiplierPillsUI(value) {
+      const pills = document.querySelectorAll('.mult-pill');
+      pills.forEach(btn => {
+        const pillVal = parseFloat(btn.getAttribute('data-mult'));
+        if (Math.abs(pillVal - value) < 0.001) {
+          btn.className = 'mult-pill py-2 text-xs font-bold rounded-lg border border-red-500 bg-[#ef4444] text-white shadow-md shadow-red-600/20 transition';
+        } else {
+          btn.className = 'mult-pill py-2 text-xs font-semibold rounded-lg border border-neutral-800 bg-neutral-900 text-neutral-300 hover:text-white hover:border-neutral-700 transition';
+        }
+      });
+    }
+
+    function selectMultiplier(val, triggerCalc = true) {
+      document.getElementById('input-multiplier').value = val;
+      updateMultiplierPillsUI(val);
+      if (triggerCalc) calculateAll();
+    }
+
+    function onCustomMultiplierInput() {
+      const val = parseFloat(document.getElementById('input-multiplier').value) || 0;
+      updateMultiplierPillsUI(val);
+      calculateAll();
+    }
+
+    function toggleReferences() {
+      refsOpen = !refsOpen;
+      const list = document.getElementById('ref-list');
+      const chevron = document.getElementById('ref-chevron');
+      if (refsOpen) {
+        list.classList.remove('hidden');
+        chevron.classList.remove('rotate-180');
+      } else {
+        list.classList.add('hidden');
+        chevron.classList.add('rotate-180');
+      }
+    }
+
+    // =========================================================================
+    // MOTOR DE CÁLCULO EN TIEMPO REAL
+    // =========================================================================
+    function getCurrentCalculation() {
+      const filamentPrice = Math.max(0, parseFloat(document.getElementById('input-filament-price').value) || 0);
+      const kwhPrice = Math.max(0, parseFloat(document.getElementById('input-kwh-price').value) || 0);
+      const watts = Math.max(0, parseFloat(document.getElementById('input-watts').value) || 0);
+      const lifespan = Math.max(1, parseFloat(document.getElementById('input-lifespan').value) || 1);
+      const partsCost = Math.max(0, parseFloat(document.getElementById('input-parts-cost').value) || 0);
+      const errorMarginPct = Math.max(0, parseFloat(document.getElementById('input-error-margin').value) || 0);
+
+      const hours = Math.max(0, parseFloat(document.getElementById('input-hours').value) || 0);
+      const minutes = Math.max(0, parseFloat(document.getElementById('input-minutes').value) || 0);
+      const grams = Math.max(0, parseFloat(document.getElementById('input-grams').value) || 0);
+      const supplies = Math.max(0, parseFloat(document.getElementById('input-supplies').value) || 0);
+      const multiplier = Math.max(0, parseFloat(document.getElementById('input-multiplier').value) || 0);
+      const mlMode = document.getElementById('select-ml-mode').value;
+
+      const totalHours = hours + (minutes / 60);
+
+      // Fórmulas exactas especificadas
+      const materialCost = (grams / 1000) * filamentPrice;
+      const electricityCost = totalHours * (watts / 1000) * kwhPrice;
+      const wearCost = totalHours * (partsCost / lifespan);
+      const errorCost = (materialCost + electricityCost + wearCost) * (errorMarginPct / 100);
+
+      const subtotalCost = materialCost + electricityCost + wearCost + errorCost;
+      const suppliesWithMarkup = supplies * 1.30;
+      const totalToCharge = (subtotalCost * multiplier) + suppliesWithMarkup;
+
+      // Cálculo MercadoLibre
+      let mlPrice = 0;
+      let mlNote = '';
+      if (mlMode === 'standard') {
+        mlPrice = totalToCharge * 1.20;
+        mlNote = 'Recargo fijo +20% sobre Total a cobrar.';
+      } else {
+        // ML Colombia: comisión 16% + envío gratis obligatorio de $13.500 COP si PVP >= $60.000 COP
+        // Para conservar exactamente la misma utilidad neta (totalToCharge - costo operativo real):
+        // PVP * (1 - 0.16) - envio = totalToCharge  =>  PVP = (totalToCharge + envio) / 0.84
+        const priceWithoutShipping = totalToCharge / 0.84;
+        if (priceWithoutShipping >= 60000) {
+          mlPrice = (totalToCharge + 13500) / 0.84;
+          mlNote = 'Incluye comisión 16% + $13.500 COP envío gratis obligatorio (PVP ≥ $60k).';
+        } else {
+          mlPrice = priceWithoutShipping;
+          mlNote = 'Incluye comisión 16% (sin envío gratis obligatorio por ser < $60.000 COP).';
+        }
+      }
+
+      return {
+        hours,
+        minutes,
+        grams,
+        supplies,
+        multiplier,
+        mlMode,
+        materialCost,
+        electricityCost,
+        wearCost,
+        errorCost,
+        subtotalCost,
+        suppliesWithMarkup,
+        totalToCharge,
+        mlPrice,
+        mlNote
+      };
+    }
+
+    function calculateAll() {
+      const calc = getCurrentCalculation();
+
+      document.getElementById('res-material').textContent = formatCOP(calc.materialCost);
+      document.getElementById('res-electricity').textContent = formatCOP(calc.electricityCost);
+      document.getElementById('res-wear').textContent = formatCOP(calc.wearCost);
+      document.getElementById('res-error').textContent = formatCOP(calc.errorCost);
+      document.getElementById('res-subtotal').textContent = formatCOP(calc.subtotalCost);
+      document.getElementById('res-supplies').textContent = formatCOP(calc.suppliesWithMarkup);
+      document.getElementById('res-total').textContent = formatCOP(calc.totalToCharge);
+      document.getElementById('res-mercadolibre').textContent = formatCOP(calc.mlPrice);
+      document.getElementById('res-ml-note').textContent = calc.mlNote;
+    }
+
+    // =========================================================================
+    // PRODUCTOS GUARDADOS EN LOCALSTORAGE
+    // =========================================================================
+    function openSaveProductModal() {
+      document.getElementById('product-name-input').value = '';
+      const modal = document.getElementById('modal-save-product');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      setTimeout(() => document.getElementById('product-name-input').focus(), 50);
+    }
+
+    function closeSaveProductModal() {
+      const modal = document.getElementById('modal-save-product');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function confirmSaveProduct() {
+      const name = document.getElementById('product-name-input').value.trim();
+      if (!name) {
+        showToast('Ingresa un nombre para identificar el producto.', 'error');
+        return;
+      }
+
+      const calc = getCurrentCalculation();
+      const activeProfile = profiles.find(p => p.id === activeProfileId);
+
+      const product = {
+        id: 'prod-' + Date.now(),
+        name,
+        profileName: activeProfile ? activeProfile.name : 'Personalizado',
+        createdAt: new Date().toLocaleDateString('es-CO'),
+        hours: calc.hours,
+        minutes: calc.minutes,
+        grams: calc.grams,
+        supplies: calc.supplies,
+        multiplier: calc.multiplier,
+        subtotalCost: calc.subtotalCost,
+        totalToCharge: calc.totalToCharge,
+        mlPrice: calc.mlPrice
+      };
+
+      savedProducts.unshift(product);
+      localStorage.setItem(STORAGE_PRODUCTS_KEY, JSON.stringify(savedProducts));
+      renderSavedProducts();
+      closeSaveProductModal();
+
+      if (!savedProductsOpen) {
+        toggleSavedProducts();
+      }
+      showToast(`Producto "${name}" guardado en tu lista.`);
+    }
+
+    function loadSavedProduct(id) {
+      const prod = savedProducts.find(p => p.id === id);
+      if (!prod) return;
+
+      document.getElementById('input-hours').value = prod.hours;
+      document.getElementById('input-minutes').value = prod.minutes;
+      document.getElementById('input-grams').value = prod.grams;
+      document.getElementById('input-supplies').value = prod.supplies;
+      selectMultiplier(prod.multiplier, true);
+      showToast(`Valores de "${prod.name}" cargados.`);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function deleteSavedProduct(id) {
+      savedProducts = savedProducts.filter(p => p.id !== id);
+      localStorage.setItem(STORAGE_PRODUCTS_KEY, JSON.stringify(savedProducts));
+      renderSavedProducts();
+      showToast('Producto eliminado.');
+    }
+
+    function toggleSavedProducts() {
+      savedProductsOpen = !savedProductsOpen;
+      const body = document.getElementById('saved-products-body');
+      const label = document.getElementById('saved-products-toggle-label');
+      const chevron = document.getElementById('saved-products-chevron');
+
+      if (savedProductsOpen) {
+        body.classList.remove('hidden');
+        label.textContent = 'Ocultar';
+        chevron.classList.remove('rotate-180');
+      } else {
+        body.classList.add('hidden');
+        label.textContent = 'Mostrar';
+        chevron.classList.add('rotate-180');
+      }
+    }
+
+    function renderSavedProducts() {
+      const countBadge = document.getElementById('saved-products-count');
+      const container = document.getElementById('saved-products-list');
+      countBadge.textContent = savedProducts.length;
+
+      if (savedProducts.length === 0) {
+        container.innerHTML = `
+          <div class="col-span-full text-center py-6 text-xs text-neutral-500">
+            Aún no has guardado productos. Haz clic en <strong class="text-neutral-300">"Guardar como producto"</strong> en el panel de Resultados para crear tu catálogo.
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = savedProducts.map(prod => `
+        <div class="p-4 rounded-xl bg-[#0d0d0d] border border-neutral-800 flex flex-col justify-between gap-3">
+          <div>
+            <div class="flex items-start justify-between gap-2">
+              <h4 class="text-sm font-semibold text-white leading-snug">${prod.name}</h4>
+              <span class="text-[11px] text-neutral-500 shrink-0">${prod.createdAt}</span>
+            </div>
+            <p class="text-[11px] text-neutral-400 mt-1">${prod.grams} g · ${prod.hours}h ${prod.minutes}m · ×${prod.multiplier}</p>
+            <div class="mt-3 pt-2.5 border-t border-neutral-800/80 space-y-1 text-xs">
+              <div class="flex justify-between text-neutral-400">
+                <span>Costo base:</span>
+                <span class="text-neutral-200 font-medium">${formatCOP(prod.subtotalCost)}</span>
+              </div>
+              <div class="flex justify-between text-neutral-300">
+                <span>Total a cobrar:</span>
+                <span class="text-white font-bold">${formatCOP(prod.totalToCharge)}</span>
+              </div>
+              <div class="flex justify-between text-amber-400/90">
+                <span>MercadoLibre:</span>
+                <span class="font-bold">${formatCOP(prod.mlPrice)}</span>
+              </div>
+            </div>
+          </div>
+          <div class="flex items-center gap-2 pt-1">
+            <button type="button" onclick="loadSavedProduct('${prod.id}')" class="flex-1 py-1.5 px-3 text-xs font-medium bg-neutral-900 hover:bg-neutral-800 text-neutral-200 border border-neutral-700 rounded-lg transition">
+              Cargar valores
+            </button>
+            <button type="button" onclick="deleteSavedProduct('${prod.id}')" title="Eliminar producto" class="p-1.5 text-red-500 hover:text-red-400 hover:bg-red-500/10 rounded-lg border border-transparent hover:border-red-500/30 transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // Permitir confirmar modales con tecla Enter
+    document.getElementById('new-profile-name').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') confirmNewProfile();
+    });
+    document.getElementById('product-name-input').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') confirmSaveProduct();
+    });
+
+    // =========================================================================
+    // INICIALIZACIÓN
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      renderProfileSelector();
+      const activeProfile = profiles.find(p => p.id === activeProfileId);
+      applyProfileToForm(activeProfile);
+      renderSavedProducts();
+    });
+  </script>
+</body>
+</html>
